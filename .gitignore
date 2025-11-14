@@ -1,0 +1,28 @@
+# Ignore virtual environments
+venv/
+env/
+.venv/
+.conda/
+conda-env/
+tumor/
+
+# Ignore Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Ignore system files
+.DS_Store
+Thumbs.db
+
+# Ignore VS Code settings
+.vscode/
+
+# Ignore logs
+*.log
+
+# Ignore model weights (optional — if you don't want to upload .pth or .h5)
+*.pth
+*.h5
+*.keras
