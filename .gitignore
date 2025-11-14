@@ -21,8 +21,3 @@ Thumbs.db
 
 # Ignore logs
 *.log
-
-# Ignore model weights (optional — if you don't want to upload .pth or .h5)
-*.pth
-*.h5
-*.keras
