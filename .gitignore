@@ -6,6 +6,13 @@ env/
 conda-env/
 tumor/
 
+# Model weights / checkpoints
+*.pth
+*.pt
+*.h5
+*.keras
+models/**/segmentation_model.pth
+
 # Ignore Python cache
 __pycache__/
 *.pyc

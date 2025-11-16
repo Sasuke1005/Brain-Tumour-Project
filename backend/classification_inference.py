@@ -1,6 +1,7 @@
 import os
 from typing import Dict, Tuple
 
+import cv2
 import numpy as np
 import torch
 import torch.nn as nn
@@ -45,10 +46,12 @@ class ResidualBlock(nn.Module):
 
 
 class SmallResNetSE(nn.Module):
-    def __init__(self, num_classes: int = 4):
+    def __init__(self, num_classes: int = 3):
+        # 3 classes: glioma, meningioma, pituitary
         super().__init__()
+        # NOTE: in_channels=1 to match the trained checkpoint
         self.stem = nn.Sequential(
-            nn.Conv2d(3, 32, 3, stride=2, padding=1, bias=False),
+            nn.Conv2d(1, 32, 3, stride=2, padding=1, bias=False),
             nn.BatchNorm2d(32),
             nn.ReLU(),
             nn.MaxPool2d(3, stride=2, padding=1),
@@ -77,12 +80,14 @@ class SmallResNetSE(nn.Module):
         x = self.fc(x)
         return x
 
+
 # ------------------------- Inference utilities ---------------------------
 
+# Order MUST match the training label order
+CLASS_NAMES = ["glioma", "meningioma", "pituitary"]
 
-CLASS_NAMES = ["glioma", "meningioma", "pituitary", "notumor"]
-
-MODEL_PATH = os.path.join("models", "classification", "best_model_cnn.pth")
+# Path to the trained classification model
+MODEL_PATH = os.path.join("models", "classification", "best_model_unified.pth")
 
 _device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 _model = SmallResNetSE(num_classes=len(CLASS_NAMES))
@@ -100,13 +105,13 @@ _model.eval()
 
 def run_classification(image: np.ndarray) -> Tuple[str, Dict[str, float]]:
     """
-    Run classification on a single RGB image.
+    Run classification on a single image.
 
     Parameters
     ----------
     image : np.ndarray
-        Shape (H, W, 3), dtype uint8 or float32. We will resize/normalize later;
-        for now we just scale to [0, 1] if needed.
+        Shape (H, W, 3) RGB or (H, W) grayscale.
+        If values are 0–255 they are scaled to [0, 1].
 
     Returns
     -------
@@ -115,15 +120,22 @@ def run_classification(image: np.ndarray) -> Tuple[str, Dict[str, float]]:
     probs_dict : dict
         Mapping from class name to probability.
     """
-    x = image.astype("float32")
+    # Convert to grayscale because the model is 1-channel
+    if image.ndim == 3 and image.shape[2] == 3:
+        gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    else:
+        gray = image
+
+    x = gray.astype("float32")
     if x.max() > 1.0:
         x = x / 255.0
 
-    # (H, W, 3) -> (1, 3, H, W)
-    x = np.transpose(x, (2, 0, 1))
-    x = np.expand_dims(x, axis=0)
+    # (H, W) -> (1, 1, H, W)
+    x = np.expand_dims(x, axis=0)   # (1, H, W)
+    x = np.expand_dims(x, axis=0)   # (1, 1, H, W)
 
     tensor = torch.from_numpy(x).to(_device)
+
     with torch.no_grad():
         logits = _model(tensor)
         probs = torch.softmax(logits, dim=1)[0].cpu().numpy()
